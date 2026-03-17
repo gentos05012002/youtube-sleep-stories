@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# Environment
+.env
+.venv/
+venv/
+env/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Outputs (keep structure, ignore generated files)
+outputs/audio/*.wav
+outputs/images/*.png
+outputs/video/*.mp4
+outputs/logs/*.log
+outputs/metadata/*.txt
+outputs/metadata/*.json
+
+# YouTube credentials
+client_secrets.json
+token.json
+*.pickle
+
+# OS
+.DS_Store
+Thumbs.db

@@ -1,0 +1,114 @@
+name: Sleep Story Video Factory
+
+on:
+  workflow_dispatch:
+    inputs:
+      topic:
+        description: "Story topic (leave blank for auto-generate)"
+        required: false
+        default: ""
+      duration:
+        description: "Duration in minutes"
+        required: false
+        default: "60"
+      style:
+        description: "Narrative style"
+        required: false
+        default: "calm dreamy sleep story"
+      orientation:
+        description: "Video orientation (landscape or portrait)"
+        required: false
+        default: "landscape"
+      enable_images:
+        description: "Enable AI image generation"
+        required: false
+        default: "true"
+      enable_youtube:
+        description: "Upload to YouTube"
+        required: false
+        default: "false"
+
+  schedule:
+    # Run every Sunday at 03:00 UTC
+    - cron: "0 3 * * 0"
+
+concurrency:
+  group: sleep-story-pipeline
+  cancel-in-progress: false
+
+jobs:
+  generate-video:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install ffmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run pipeline
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_TEXT_MODEL: ${{ secrets.GEMINI_TEXT_MODEL || 'gemini-2.0-flash' }}
+          GEMINI_TTS_MODEL: ${{ secrets.GEMINI_TTS_MODEL || 'gemini-2.5-flash-preview-tts' }}
+          GEMINI_IMAGE_MODEL: ${{ secrets.GEMINI_IMAGE_MODEL || 'gemini-2.0-flash-preview-image-generation' }}
+          DEFAULT_TOPIC: ${{ github.event.inputs.topic || '' }}
+          DEFAULT_DURATION_MINUTES: ${{ github.event.inputs.duration || '60' }}
+          DEFAULT_STYLE: ${{ github.event.inputs.style || 'calm dreamy sleep story' }}
+          DEFAULT_ORIENTATION: ${{ github.event.inputs.orientation || 'landscape' }}
+          ENABLE_IMAGE_GENERATION: ${{ github.event.inputs.enable_images || 'true' }}
+          ENABLE_YOUTUBE_UPLOAD: ${{ github.event.inputs.enable_youtube || 'false' }}
+          YOUTUBE_CLIENT_SECRETS_FILE: ${{ secrets.YOUTUBE_CLIENT_SECRETS_FILE || '' }}
+          YOUTUBE_TOKEN_FILE: ${{ secrets.YOUTUBE_TOKEN_FILE || '' }}
+          YOUTUBE_CATEGORY_ID: ${{ secrets.YOUTUBE_CATEGORY_ID || '22' }}
+          YOUTUBE_PRIVACY_STATUS: ${{ secrets.YOUTUBE_PRIVACY_STATUS || 'private' }}
+        run: python -m app.main run-pipeline
+
+      - name: Upload video artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sleep-story-video
+          path: outputs/video/*.mp4
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: Upload audio artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sleep-story-audio
+          path: outputs/audio/*_master.wav
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: Upload metadata artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sleep-story-metadata
+          path: outputs/metadata/*
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sleep-story-logs
+          path: outputs/logs/*.log
+          retention-days: 14
+          if-no-files-found: warn
